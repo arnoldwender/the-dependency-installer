@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback, useRef, lazy, Suspense } from "react";
 import { Header } from "./components/Header";
+import { CliModeToggle } from "./components/CliModeToggle";
 import { InputBar } from "./components/InputBar";
 import { TerminalLog } from "./components/TerminalLog";
 import { PackageList } from "./components/PackageList";
@@ -15,17 +16,75 @@ import { ShareCard } from "./components/ShareCard";
 import { SoundToggle } from "./components/SoundToggle";
 import { AchievementToast } from "./components/AchievementToast";
 import { AchievementList } from "./components/AchievementList";
-import { NodeModulesTreemap } from "./components/NodeModulesTreemap";
-import { LockfileConflict } from "./components/LockfileConflict";
-import { NpmAuditOutput } from "./components/NpmAuditOutput";
-import { ChangelogProTier } from "./components/ChangelogProTier";
-import { CliMode, CliModeToggle } from "./components/CliMode";
-import { useInstaller } from "./hooks/useInstaller";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { useInstaller, type InstallFinishSummary } from "./hooks/useInstaller";
 import { useAchievements } from "./hooks/useAchievements";
+
+const CliMode = lazy(() =>
+  import("./components/CliMode").then((m) => ({ default: m.CliMode }))
+);
+const NodeModulesTreemap = lazy(() =>
+  import("./components/NodeModulesTreemap").then((m) => ({ default: m.NodeModulesTreemap }))
+);
+const LockfileConflict = lazy(() =>
+  import("./components/LockfileConflict").then((m) => ({ default: m.LockfileConflict }))
+);
+const NpmAuditOutput = lazy(() =>
+  import("./components/NpmAuditOutput").then((m) => ({ default: m.NpmAuditOutput }))
+);
+const ChangelogProTier = lazy(() =>
+  import("./components/ChangelogProTier").then((m) => ({ default: m.ChangelogProTier }))
+);
+
+function SectionFallback() {
+  return (
+    <div className="mb-6 text-[0.65rem] text-terminal/75 font-mono" role="status">
+      Loading module...
+    </div>
+  );
+}
 
 export default function App() {
   const [input, setInput] = useState("");
   const [cliMode, setCliMode] = useState(false);
+
+  const { unlocked, pending, unlock, dismissPending, allAchievements } = useAchievements();
+
+  const lifetimeInstallsRef = useRef(0);
+  const lifetimeVulnsRef = useRef(0);
+
+  const handleInstallFinish = useCallback(
+    ({ installedCount, totalVulns: runVulns, triggeredEasterEgg: hadEgg, rawInput }: InstallFinishSummary) => {
+      lifetimeInstallsRef.current += installedCount;
+      lifetimeVulnsRef.current += runVulns;
+      const newTotal = lifetimeInstallsRef.current;
+      const newVulns = lifetimeVulnsRef.current;
+
+      if (installedCount > 0) {
+        unlock("first-install");
+      }
+      if (newTotal >= 5) {
+        unlock("five-installs");
+      }
+      if (newTotal >= 10) {
+        unlock("dependency-hell");
+      }
+      if (newVulns >= 100) {
+        unlock("vulnerability-survivor");
+      }
+      if (newTotal >= 20) {
+        unlock("collector");
+      }
+      if (hadEgg) {
+        unlock("easter-egg-hunter");
+      }
+      if (rawInput.toLowerCase().includes("feelings")) {
+        unlock("feelings-installed");
+      }
+    },
+    [unlock]
+  );
+
   const {
     phase,
     logs,
@@ -36,17 +95,10 @@ export default function App() {
     totalVulns,
     vulnScan,
     soundEnabled,
-    triggeredEasterEgg,
     install,
     reset,
     toggleSound,
-  } = useInstaller();
-
-  const { unlocked, pending, unlock, dismissPending, allAchievements } = useAchievements();
-
-  /* Track total installs across resets for achievements */
-  const [lifetimeInstalls, setLifetimeInstalls] = useState(0);
-  const [lifetimeVulns, setLifetimeVulns] = useState(0);
+  } = useInstaller(handleInstallFinish);
 
   function handleInstall() {
     install(input);
@@ -57,52 +109,6 @@ export default function App() {
     setInput("");
   }
 
-  /* Achievement triggers based on state changes */
-  useEffect(() => {
-    if (phase !== "done") return;
-
-    const newTotal = lifetimeInstalls + installed.length;
-    const newVulns = lifetimeVulns + totalVulns;
-    setLifetimeInstalls(newTotal);
-    setLifetimeVulns(newVulns);
-
-    /* First Install */
-    if (installed.length > 0) {
-      unlock("first-install");
-    }
-
-    /* Getting Started — 5+ total installs */
-    if (newTotal >= 5) {
-      unlock("five-installs");
-    }
-
-    /* Dependency Hell — 10+ total installs */
-    if (newTotal >= 10) {
-      unlock("dependency-hell");
-    }
-
-    /* npm audit Survivor — 100+ total vulns */
-    if (newVulns >= 100) {
-      unlock("vulnerability-survivor");
-    }
-
-    /* Package Hoarder — 20+ unique installs */
-    if (newTotal >= 20) {
-      unlock("collector");
-    }
-
-    /* Easter Egg Hunter */
-    if (triggeredEasterEgg) {
-      unlock("easter-egg-hunter");
-    }
-
-    /* Feelings easter egg */
-    if (input.toLowerCase().includes("feelings")) {
-      unlock("feelings-installed");
-    }
-  }, [phase]);
-
-  /* Callbacks for component-triggered achievements */
   const handleTreeView = useCallback(() => {
     unlock("tree-viewer");
   }, [unlock]);
@@ -120,101 +126,99 @@ export default function App() {
   }, [unlock]);
 
   return (
-    <div className="min-h-screen bg-black text-terminal font-mono overflow-hidden relative">
-      <div className="scanlines" />
-      <div className="vignette" />
-      <div className="scanline-moving" />
+    <ErrorBoundary>
+      <div className="min-h-screen bg-black text-terminal font-mono overflow-x-clip relative">
+        <div className="scanlines" aria-hidden="true" />
+        <div className="vignette" aria-hidden="true" />
+        <div className="scanline-moving" aria-hidden="true" />
 
-      {/* Sound toggle — fixed position */}
-      <SoundToggle enabled={soundEnabled} onToggle={toggleSound} />
+        <SoundToggle enabled={soundEnabled} onToggle={toggleSound} />
 
-      {/* Achievement toast notification */}
-      <AchievementToast
-        achievement={pending.length > 0 ? pending[0] : null}
-        onDismiss={dismissPending}
-      />
-
-      {/* CLI Mode — full-screen terminal overlay */}
-      <CliMode isOpen={cliMode} onClose={() => setCliMode(false)} soundEnabled={soundEnabled} />
-
-      <div className="max-w-[800px] mx-auto px-4 sm:px-6 py-8 relative z-10">
-        <Header />
-
-        {/* CLI mode toggle — below the header */}
-        <div className="flex justify-center mb-4">
-          <CliModeToggle onClick={() => setCliMode(true)} />
-        </div>
-
-        {/* Global install counter */}
-        <GlobalCounter />
-
-        <InputBar
-          input={input}
-          setInput={setInput}
-          onInstall={handleInstall}
-          phase={phase}
+        <AchievementToast
+          achievement={pending.length > 0 ? pending[0] : null}
+          onDismiss={dismissPending}
         />
 
-        <TerminalLog logs={logs} progress={progress} phase={phase} />
-
-        <PackageList installed={installed} failed={failedPackages} />
-
-        {/* Post-install features — only shown when done */}
-        {phase === "done" && (
-          <>
-            {/* Vulnerability scan */}
-            <VulnerabilityScan vulns={vulnScan} totalVulns={totalVulns} />
-
-            {/* Dependency tree */}
-            <DependencyTree packageName={input} onView={handleTreeView} />
-
-            {/* node_modules treemap — bundle analyzer style */}
-            <NodeModulesTreemap />
-
-            {/* Realistic npm audit output */}
-            <NpmAuditOutput />
-
-            {/* Lockfile conflict simulator */}
-            <LockfileConflict />
-
-            {/* Install summary */}
-            <InstallSummary
-              totalPackages={totalPackages}
-              totalVulns={totalVulns}
-              onReset={handleReset}
-            />
-
-            {/* Share card */}
-            <ShareCard
-              installed={installed}
-              totalVulns={totalVulns}
-              totalPackages={totalPackages}
-              onGenerate={handleShareGenerate}
-            />
-          </>
+        {cliMode && (
+          <Suspense fallback={null}>
+            <CliMode isOpen={cliMode} onClose={() => setCliMode(false)} soundEnabled={soundEnabled} />
+          </Suspense>
         )}
 
-        {/* Idle state features — shown when not installing */}
-        {phase === "idle" && (
-          <>
-            <IdleState />
+        <div className="max-w-[800px] mx-auto px-4 sm:px-6 py-8 relative z-10">
+          <Header />
 
-            {/* NPX quick commands */}
-            <NpxCommands onRun={handleNpxRun} soundEnabled={soundEnabled} />
+          <main id="main-content">
+            <div className="flex justify-center mb-4">
+              <CliModeToggle onClick={() => setCliMode(true)} />
+            </div>
 
-            {/* Package.json viewer */}
-            <LifePackageJson onEdit={handleJsonEdit} />
+            <GlobalCounter />
 
-            {/* Changelog and pro tier */}
-            <ChangelogProTier />
+            <InputBar
+              input={input}
+              setInput={setInput}
+              onInstall={handleInstall}
+              phase={phase}
+            />
 
-            {/* Achievements list */}
-            <AchievementList allAchievements={allAchievements} unlocked={unlocked} />
-          </>
-        )}
+            <TerminalLog logs={logs} progress={progress} phase={phase} />
 
-        <Footer />
+            <PackageList installed={installed} failed={failedPackages} />
+
+            {phase === "done" && (
+              <>
+                <VulnerabilityScan vulns={vulnScan} totalVulns={totalVulns} />
+
+                <DependencyTree packageName={input} onView={handleTreeView} />
+
+                <Suspense fallback={<SectionFallback />}>
+                  <NodeModulesTreemap />
+                </Suspense>
+
+                <Suspense fallback={<SectionFallback />}>
+                  <NpmAuditOutput />
+                </Suspense>
+
+                <Suspense fallback={<SectionFallback />}>
+                  <LockfileConflict />
+                </Suspense>
+
+                <InstallSummary
+                  totalPackages={totalPackages}
+                  totalVulns={totalVulns}
+                  onReset={handleReset}
+                />
+
+                <ShareCard
+                  installed={installed}
+                  totalVulns={totalVulns}
+                  totalPackages={totalPackages}
+                  onGenerate={handleShareGenerate}
+                />
+              </>
+            )}
+
+            {phase === "idle" && (
+              <>
+                <IdleState />
+
+                <NpxCommands onRun={handleNpxRun} soundEnabled={soundEnabled} />
+
+                <LifePackageJson onEdit={handleJsonEdit} />
+
+                <Suspense fallback={<SectionFallback />}>
+                  <ChangelogProTier />
+                </Suspense>
+
+                <AchievementList allAchievements={allAchievements} unlocked={unlocked} />
+              </>
+            )}
+          </main>
+
+          <Footer />
+        </div>
       </div>
-    </div>
+    </ErrorBoundary>
   );
 }

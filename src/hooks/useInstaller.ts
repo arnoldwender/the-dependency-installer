@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import {
   LIFE_PACKAGES,
   EASTER_EGGS,
@@ -14,7 +14,14 @@ import { incrementLocalCount } from "../utils/counter";
 
 export type Phase = "idle" | "installing" | "done";
 
-export function useInstaller() {
+export interface InstallFinishSummary {
+  installedCount: number;
+  totalVulns: number;
+  triggeredEasterEgg: boolean;
+  rawInput: string;
+}
+
+export function useInstaller(onFinish?: (summary: InstallFinishSummary) => void) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [logs, setLogs] = useState<string[]>([]);
   const [progress, setProgress] = useState(0);
@@ -27,8 +34,11 @@ export function useInstaller() {
   const [triggeredEasterEgg, setTriggeredEasterEgg] = useState(false);
   const intervalsRef = useRef<number[]>([]);
   const timeoutsRef = useRef<number[]>([]);
-  const startTimeRef = useRef<number>(0);
-  const installCountRef = useRef(0);
+  const onFinishRef = useRef(onFinish);
+
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
 
   const cleanup = useCallback(() => {
     intervalsRef.current.forEach(clearInterval);
@@ -37,9 +47,73 @@ export function useInstaller() {
     timeoutsRef.current = [];
   }, []);
 
+  useEffect(() => cleanup, [cleanup]);
+
   const addLog = useCallback((msg: string) => {
     setLogs((prev) => [...prev, msg]);
   }, []);
+
+  const finishInstall = useCallback(
+    (pkgs: LifePackage[], rawInput: string, hadEgg: boolean) => {
+      let pi = 0;
+      const failed: LifePackage[] = [];
+      let succeededCount = 0;
+      let vulnAccumulator = 0;
+
+      const pkgInterval = window.setInterval(() => {
+        if (pi < pkgs.length) {
+          const current = pkgs[pi];
+
+          const failure =
+            Math.random() < 0.2
+              ? INSTALL_FAILURES[Math.floor(Math.random() * INSTALL_FAILURES.length)]
+              : null;
+
+          if (failure) {
+            const failedPkg: LifePackage = {
+              ...current,
+              failed: true,
+              failReason: failure.error,
+            };
+            failed.push(failedPkg);
+            setFailedPackages((prev) => [...prev, failedPkg]);
+            addLog(`npm ERR! ${current.name}: ${failure.error}`);
+            if (soundEnabled) playErrorBuzz();
+          } else {
+            succeededCount += 1;
+            vulnAccumulator += current.vulnerabilities;
+            setInstalled((prev) => [...prev, current]);
+            setTotalPackages((t) => t + current.deps);
+            setTotalVulns((t) => t + current.vulnerabilities);
+            if (soundEnabled) playTypeSound();
+          }
+
+          pi++;
+        } else {
+          clearInterval(pkgInterval);
+
+          const vulnCount = 4 + Math.floor(Math.random() * 6);
+          const vulns = shuffleArray(VULNERABILITY_SCAN).slice(0, vulnCount);
+          setVulnScan(vulns);
+
+          incrementLocalCount(pkgs.length - failed.length);
+
+          if (soundEnabled) playSuccessChime();
+          fireTerminalConfetti();
+
+          setPhase("done");
+          onFinishRef.current?.({
+            installedCount: succeededCount,
+            totalVulns: vulnAccumulator,
+            triggeredEasterEgg: hadEgg,
+            rawInput,
+          });
+        }
+      }, 250);
+      intervalsRef.current.push(pkgInterval);
+    },
+    [addLog, soundEnabled]
+  );
 
   const install = useCallback(
     (input: string) => {
@@ -55,11 +129,8 @@ export function useInstaller() {
       setTotalVulns(0);
       setVulnScan([]);
       setTriggeredEasterEgg(false);
-      startTimeRef.current = Date.now();
 
       const slug = input.toLowerCase().replace(/\s/g, "-");
-
-      /* Check for easter eggs first */
       const easterEgg = EASTER_EGGS.find((e) => slug.includes(e.trigger));
 
       if (easterEgg) {
@@ -75,31 +146,33 @@ export function useInstaller() {
             clearInterval(eggInterval);
 
             if (easterEgg.type === "long-fail") {
-              /* Motivation easter egg — fails at the end */
               if (soundEnabled) playErrorBuzz();
               setPhase("done");
               setVulnScan(shuffleArray(VULNERABILITY_SCAN).slice(0, 3));
+              onFinishRef.current?.({
+                installedCount: 0,
+                totalVulns: 0,
+                triggeredEasterEgg: true,
+                rawInput: input,
+              });
               return;
             }
 
-            /* Feelings easter egg — continue with regular install but with the special messages already shown */
             const shuffled = [...LIFE_PACKAGES].sort(() => 0.5 - Math.random()).slice(0, 6);
             const feelingsPkg = LIFE_PACKAGES.find((p) => p.name === "feelings") || LIFE_PACKAGES[0];
             const pkgs = [feelingsPkg, ...shuffled.filter((p) => p.name !== feelingsPkg.name)].slice(0, 7);
 
-            finishInstall(pkgs);
+            finishInstall(pkgs, input, true);
           }
         }, 350);
         intervalsRef.current.push(eggInterval);
         return;
       }
 
-      /* Normal install flow */
       const pkg =
         LIFE_PACKAGES.find((p) => p.name.includes(slug)) ||
         LIFE_PACKAGES[Math.floor(Math.random() * LIFE_PACKAGES.length)];
 
-      /* Build message sequence with occasional random failures */
       const allMessages = [
         `> npm install ${slug}`,
         ...INSTALL_MESSAGES,
@@ -116,71 +189,16 @@ export function useInstaller() {
         } else {
           clearInterval(logInterval);
 
-          /* Select packages to "install" — some may randomly fail */
           const shuffled = [...LIFE_PACKAGES].sort(() => 0.5 - Math.random()).slice(0, 8);
           const pkgs = [pkg, ...shuffled.filter((p) => p.name !== pkg.name)].slice(0, 7);
 
-          finishInstall(pkgs);
+          finishInstall(pkgs, input, false);
         }
       }, 250);
       intervalsRef.current.push(logInterval);
     },
-    [phase, cleanup, soundEnabled]
+    [phase, cleanup, finishInstall, soundEnabled]
   );
-
-  /* Shared logic to reveal packages one by one and finish */
-  function finishInstall(pkgs: LifePackage[]) {
-    let pi = 0;
-    const failed: LifePackage[] = [];
-
-    const pkgInterval = window.setInterval(() => {
-      if (pi < pkgs.length) {
-        const current = pkgs[pi];
-
-        /* 20% chance of install failure for extra humor */
-        const failure = Math.random() < 0.2
-          ? INSTALL_FAILURES[Math.floor(Math.random() * INSTALL_FAILURES.length)]
-          : null;
-
-        if (failure) {
-          const failedPkg: LifePackage = {
-            ...current,
-            failed: true,
-            failReason: failure.error,
-          };
-          failed.push(failedPkg);
-          setFailedPackages((prev) => [...prev, failedPkg]);
-          addLog(`npm ERR! ${current.name}: ${failure.error}`);
-          if (soundEnabled) playErrorBuzz();
-        } else {
-          setInstalled((prev) => [...prev, current]);
-          setTotalPackages((t) => t + current.deps);
-          setTotalVulns((t) => t + current.vulnerabilities);
-          if (soundEnabled) playTypeSound();
-        }
-
-        pi++;
-      } else {
-        clearInterval(pkgInterval);
-
-        /* Generate vulnerability scan results */
-        const vulnCount = 4 + Math.floor(Math.random() * 6);
-        const vulns = shuffleArray(VULNERABILITY_SCAN).slice(0, vulnCount);
-        setVulnScan(vulns);
-
-        /* Increment global counter */
-        installCountRef.current += pkgs.length - failed.length;
-        incrementLocalCount(pkgs.length - failed.length);
-
-        /* Fire confetti and success sound */
-        if (soundEnabled) playSuccessChime();
-        fireTerminalConfetti();
-
-        setPhase("done");
-      }
-    }, 250);
-    intervalsRef.current.push(pkgInterval);
-  }
 
   const reset = useCallback(() => {
     cleanup();
@@ -210,15 +228,12 @@ export function useInstaller() {
     vulnScan,
     soundEnabled,
     triggeredEasterEgg,
-    startTime: startTimeRef.current,
-    installCount: installCountRef.current,
     install,
     reset,
     toggleSound,
   };
 }
 
-/* Fisher-Yates shuffle */
 function shuffleArray<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {

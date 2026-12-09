@@ -6,11 +6,11 @@ import { AUDIT_ADVISORIES, AUDIT_SUMMARY, type AuditAdvisory } from "../data/aud
 
 /* Severity colors matching real npm audit output */
 const SEV_COLORS: Record<string, { text: string; bg: string; border: string }> = {
-  critical: { text: "text-red-500", bg: "bg-red-500", border: "border-red-500/30" },
-  high: { text: "text-orange-500", bg: "bg-orange-500", border: "border-orange-500/30" },
-  moderate: { text: "text-amber-500", bg: "bg-amber-500", border: "border-amber-500/30" },
-  low: { text: "text-terminal/50", bg: "bg-terminal/50", border: "border-terminal/20" },
-  info: { text: "text-cyan-500/50", bg: "bg-cyan-500/50", border: "border-cyan-500/20" },
+  critical: { text: "text-red-400", bg: "bg-red-500", border: "border-red-400/50" },
+  high: { text: "text-orange-400", bg: "bg-orange-500", border: "border-orange-400/50" },
+  moderate: { text: "text-amber-400", bg: "bg-amber-500", border: "border-amber-400/50" },
+  low: { text: "text-terminal/85", bg: "bg-terminal", border: "border-terminal/40" },
+  info: { text: "text-cyan-400", bg: "bg-cyan-400", border: "border-cyan-400/40" },
 };
 
 /* Single audit advisory row — mimics the real npm audit table */
@@ -41,16 +41,16 @@ function AuditRow({ advisory, index }: { advisory: AuditAdvisory; index: number 
 
           {/* Title and package info */}
           <div className="flex-1 min-w-0">
-            <div className="text-terminal/80 truncate">{advisory.title}</div>
-            <div className="text-terminal/30 text-[0.5rem] mt-0.5">
-              Package: <span className="text-terminal/50">{advisory.package}</span>
+            <div className="text-terminal truncate">{advisory.title}</div>
+            <div className="text-terminal/75 text-[0.55rem] mt-0.5">
+              Package: <span className="text-terminal/90">{advisory.package}</span>
               {" | "}
-              Dependency of: <span className="text-terminal/50">{advisory.dependencyOf}</span>
+              Dependency of: <span className="text-terminal/90">{advisory.dependencyOf}</span>
             </div>
           </div>
 
           {/* Advisory ID */}
-          <span className="text-terminal/20 text-[0.5rem] flex-shrink-0">
+          <span className="text-terminal/70 text-[0.55rem] flex-shrink-0">
             #{advisory.id}
           </span>
         </div>
@@ -66,14 +66,14 @@ function AuditRow({ advisory, index }: { advisory: AuditAdvisory; index: number 
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="px-3 pb-2 border-t border-terminal/5 pt-2 text-[0.55rem] space-y-1.5">
-              <div className="text-terminal/30">
-                Path: <span className="text-terminal/50">{advisory.path}</span>
+            <div className="px-3 pb-2 border-t border-terminal/15 pt-2 text-[0.58rem] space-y-1.5">
+              <div className="text-terminal/75">
+                Path: <span className="text-terminal/90">{advisory.path}</span>
               </div>
-              <div className="text-terminal/30">
-                More info: <span className="text-cyan-500/40 underline">{advisory.moreInfo}</span>
+              <div className="text-terminal/75">
+                More info: <span className="text-cyan-400 underline">{advisory.moreInfo}</span>
               </div>
-              <div className="text-terminal/30">
+              <div className="text-terminal/75">
                 Fix: <span className={colors.text}>{advisory.fix}</span>
               </div>
             </div>
@@ -90,11 +90,13 @@ export function NpmAuditOutput() {
   return (
     <div className="mb-6">
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 text-[0.62rem] tracking-[3px] text-terminal/45
-                   hover:text-terminal/70 transition-colors mb-2"
+        aria-expanded={isOpen}
+        className="flex items-center gap-2 text-[0.65rem] tracking-[3px] text-terminal/80
+                   hover:text-terminal transition-colors mb-2 cursor-pointer"
       >
-        <ShieldAlert className="w-3 h-3" />
+        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
         {isOpen ? "HIDE" : "RUN"} NPM AUDIT
       </button>
 

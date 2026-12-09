@@ -21,28 +21,31 @@ function TreeNode({ node, depth = 0, index = 0 }: { node: DepTreeNode; depth?: n
       transition={{ delay: index * 0.05 + depth * 0.1, duration: 0.3 }}
       style={{ marginLeft: depth * 16 }}
     >
-      <div
-        className={`flex items-center gap-1.5 py-0.5 text-[0.65rem] cursor-pointer
-                     hover:bg-terminal/[0.05] px-1 transition-colors ${hasChildren ? "" : "cursor-default"}`}
-        onClick={() => hasChildren && setExpanded(!expanded)}
-      >
-        {/* Expand/collapse icon */}
-        {hasChildren ? (
-          expanded ? (
-            <ChevronDown className="w-3 h-3 text-terminal/40 flex-shrink-0" />
+      {hasChildren ? (
+        <button
+          type="button"
+          className="w-full text-left flex items-center gap-1.5 py-0.5 text-[0.65rem] cursor-pointer
+                     hover:bg-terminal/[0.05] px-1 transition-colors"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? (
+            <ChevronDown className="w-3 h-3 text-terminal/80 flex-shrink-0" aria-hidden="true" />
           ) : (
-            <ChevronRight className="w-3 h-3 text-terminal/40 flex-shrink-0" />
-          )
-        ) : (
-          <span className="w-3 h-3 flex items-center justify-center text-terminal/20 flex-shrink-0">
+            <ChevronRight className="w-3 h-3 text-terminal/80 flex-shrink-0" aria-hidden="true" />
+          )}
+          <span className="text-terminal">{node.name}</span>
+          <span className="text-terminal/75">@{node.version}</span>
+        </button>
+      ) : (
+        <div className="flex items-center gap-1.5 py-0.5 text-[0.65rem] px-1">
+          <span className="w-3 h-3 flex items-center justify-center text-terminal/75 flex-shrink-0">
             -
           </span>
-        )}
-
-        {/* Package name */}
-        <span className="text-terminal/80">{node.name}</span>
-        <span className="text-terminal/30">@{node.version}</span>
-      </div>
+          <span className="text-terminal">{node.name}</span>
+          <span className="text-terminal/75">@{node.version}</span>
+        </div>
+      )}
 
       {/* Children — animated expand/collapse */}
       <AnimatePresence>
@@ -80,13 +83,15 @@ export function DependencyTree({ packageName, onView }: DependencyTreeProps) {
   return (
     <div className="mb-6">
       <button
+        type="button"
         onClick={handleToggle}
-        className="flex items-center gap-2 text-[0.62rem] tracking-[3px] text-terminal/45
-                   hover:text-terminal/70 transition-colors mb-2"
+        aria-expanded={isOpen}
+        className="flex items-center gap-2 text-[0.65rem] tracking-[3px] text-terminal/80
+                   hover:text-terminal transition-colors mb-2 cursor-pointer"
       >
-        <GitBranch className="w-3 h-3" />
+        <GitBranch className="w-3 h-3" aria-hidden="true" />
         {isOpen ? "HIDE" : "VIEW"} DEPENDENCY TREE
-        <span className="text-terminal/25">({tree.children?.length || 0} direct deps)</span>
+        <span className="text-terminal/75">({tree.children?.length || 0} direct deps)</span>
       </button>
 
       <AnimatePresence>
@@ -98,8 +103,8 @@ export function DependencyTree({ packageName, onView }: DependencyTreeProps) {
             transition={{ duration: 0.3 }}
             className="overflow-hidden"
           >
-            <div className="border border-terminal/10 bg-terminal/[0.02] p-3 max-h-[300px] overflow-y-auto">
-              <div className="text-[0.55rem] text-terminal/30 mb-2 tracking-wider">
+            <div className="border border-terminal/25 bg-terminal/[0.02] p-3 max-h-[300px] overflow-y-auto">
+              <div className="text-[0.6rem] text-terminal/80 mb-2 tracking-wider">
                 {tree.name}@{tree.version} dependency graph:
               </div>
               <TreeNode node={tree} />

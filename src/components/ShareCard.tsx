@@ -1,8 +1,7 @@
 /* Share card — generates a shareable image of your life dependencies */
-import { useRef, useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Share2, Download, Check } from "lucide-react";
-import html2canvas from "html2canvas";
 import type { LifePackage } from "../data/packages";
 
 interface ShareCardProps {
@@ -18,6 +17,16 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const mountedRef = useRef(true);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   async function generateCard() {
     if (!cardRef.current) return;
@@ -25,16 +34,18 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
     if (onGenerate) onGenerate();
 
     try {
+      const { default: html2canvas } = await import("html2canvas");
+      if (!mountedRef.current || !cardRef.current) return;
       const canvas = await html2canvas(cardRef.current, {
         backgroundColor: "#000000",
         scale: 2,
       });
       const url = canvas.toDataURL("image/png");
-      setImageUrl(url);
+      if (mountedRef.current) setImageUrl(url);
     } catch {
       /* html2canvas failed — silently handle */
     }
-    setIsGenerating(false);
+    if (mountedRef.current) setIsGenerating(false);
   }
 
   function downloadCard() {
@@ -48,7 +59,7 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
   async function shareCard() {
     if (!imageUrl) return;
 
-    const text = `My Life Dependencies:\n${installed.map((p) => `- ${p.name}@${p.version}`).join("\n")}\n\n${totalVulns} vulnerabilities found. ${totalPackages} packages installed.\n\nnpminstall.life`;
+    const text = `My Life Dependencies:\n${installed.map((p) => `- ${p.name}@${p.version}`).join("\n")}\n\n${totalVulns} vulnerabilities found. ${totalPackages} packages installed.\n\nthe-dependency-installer.netlify.app`;
 
     if (navigator.share) {
       try {
@@ -59,10 +70,17 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
       }
     }
 
-    /* Fallback — copy text to clipboard */
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      if (!mountedRef.current) return;
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setCopied(false);
+      }, 2000);
+    } catch {
+      /* Clipboard permission denied */
+    }
   }
 
   if (installed.length === 0) return null;
@@ -70,14 +88,16 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
   return (
     <div className="mb-6">
       <button
+        type="button"
         onClick={() => {
           setIsOpen(!isOpen);
           if (!isOpen && !imageUrl) generateCard();
         }}
-        className="flex items-center gap-2 text-[0.62rem] tracking-[3px] text-terminal/45
-                   hover:text-terminal/70 transition-colors mb-2"
+        aria-expanded={isOpen}
+        className="flex items-center gap-2 text-[0.65rem] tracking-[3px] text-terminal/80
+                   hover:text-terminal transition-colors mb-2 cursor-pointer"
       >
-        <Share2 className="w-3 h-3" />
+        <Share2 className="w-3 h-3" aria-hidden="true" />
         {isOpen ? "HIDE" : "GENERATE"} SHARE CARD
       </button>
 
@@ -110,8 +130,8 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
               {totalPackages.toLocaleString()} packages | estimated audit time: 47 years
             </div>
           </div>
-          <div style={{ marginTop: "16px", fontSize: "10px", opacity: 0.25, letterSpacing: "2px" }}>
-            npminstall.life -- BUILT BY ARNOLD WENDER
+          <div style={{ marginTop: "16px", fontSize: "10px", opacity: 0.75, letterSpacing: "2px" }}>
+            the-dependency-installer.netlify.app -- BUILT BY ARNOLD WENDER
           </div>
         </div>
       </div>
@@ -128,7 +148,7 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
           >
             <div className="border border-terminal/15 bg-terminal/[0.02] p-4">
               {isGenerating ? (
-                <div className="text-center text-[0.6rem] text-terminal/40 py-4">
+                <div className="text-center text-[0.62rem] text-terminal/80 py-4">
                   Generating share card...
                 </div>
               ) : imageUrl ? (
@@ -136,23 +156,25 @@ export function ShareCard({ installed, totalVulns, totalPackages, onGenerate }: 
                   <img
                     src={imageUrl}
                     alt="Your Life Dependencies share card"
-                    className="w-full border border-terminal/10 mb-3"
+                    className="w-full border border-terminal/20 mb-3"
                   />
                   <div className="flex gap-2">
                     <button
+                      type="button"
                       onClick={downloadCard}
-                      className="flex-1 flex items-center justify-center gap-2 border border-terminal/20
-                                 text-terminal/50 text-[0.6rem] py-2 hover:bg-terminal/[0.05]
-                                 hover:text-terminal/70 transition-all"
+                      className="flex-1 flex items-center justify-center gap-2 border border-terminal/40
+                                 text-terminal/85 text-[0.62rem] py-2 hover:bg-terminal/[0.06]
+                                 hover:text-terminal transition-all cursor-pointer"
                     >
-                      <Download className="w-3 h-3" />
+                      <Download className="w-3 h-3" aria-hidden="true" />
                       DOWNLOAD
                     </button>
                     <button
+                      type="button"
                       onClick={shareCard}
-                      className="flex-1 flex items-center justify-center gap-2 border border-terminal/20
-                                 text-terminal/50 text-[0.6rem] py-2 hover:bg-terminal/[0.05]
-                                 hover:text-terminal/70 transition-all"
+                      className="flex-1 flex items-center justify-center gap-2 border border-terminal/40
+                                 text-terminal/85 text-[0.62rem] py-2 hover:bg-terminal/[0.06]
+                                 hover:text-terminal transition-all cursor-pointer"
                     >
                       {copied ? (
                         <>

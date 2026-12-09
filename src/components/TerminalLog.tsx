@@ -8,14 +8,14 @@ interface TerminalLogProps {
 }
 
 function getLogColor(log: string | undefined): string {
-  if (!log) return "text-terminal/50";
-  if (log.startsWith("npm ERR!")) return "text-red-500";
-  if (log.startsWith("npm WARN") || log.startsWith("warning:")) return "text-amber-500";
+  if (!log) return "text-terminal/80";
+  if (log.startsWith("npm ERR!")) return "text-red-400";
+  if (log.startsWith("npm WARN") || log.startsWith("warning:")) return "text-amber-400";
   if (log.startsWith(">")) return "text-terminal";
   if (log.startsWith("found")) return "text-red-400";
-  if (log.startsWith("Run")) return "text-terminal/60";
-  if (log.startsWith("added")) return "text-terminal/80";
-  return "text-terminal/50";
+  if (log.startsWith("Run")) return "text-terminal/85";
+  if (log.startsWith("added")) return "text-terminal/95";
+  return "text-terminal/80";
 }
 
 export function TerminalLog({ logs, progress, phase }: TerminalLogProps) {
@@ -33,7 +33,7 @@ export function TerminalLog({ logs, progress, phase }: TerminalLogProps) {
     <div className="mb-6">
       {phase === "installing" && (
         <div className="mb-3">
-          <div className="text-[0.6rem] tracking-[3px] text-terminal/45 mb-1.5 flex items-center gap-2">
+          <div className="text-[0.65rem] tracking-[3px] text-terminal/85 mb-1.5 flex items-center gap-2">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-terminal animate-pulse" />
             INSTALLING: {progress}%
           </div>

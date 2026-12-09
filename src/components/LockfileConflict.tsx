@@ -1,5 +1,5 @@
 /* Lockfile merge conflict simulator — premium git diff-style conflicts */
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { GitMerge, AlertTriangle, RotateCcw } from "lucide-react";
 import {
@@ -24,6 +24,17 @@ export function LockfileConflict() {
   const [resolving, setResolving] = useState(false);
   const [resolveMsg, setResolveMsg] = useState(0);
   const [conflictsResolved, setConflictsResolved] = useState(0);
+  const timersRef = useRef<ReturnType<typeof setTimeout | typeof setInterval>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => {
+        clearTimeout(id as ReturnType<typeof setTimeout>);
+        clearInterval(id as ReturnType<typeof setInterval>);
+      });
+      timersRef.current = [];
+    };
+  }, []);
 
   const conflict = LOCKFILE_CONFLICTS[conflictIndex];
 
@@ -38,14 +49,16 @@ export function LockfileConflict() {
     const msgInterval = setInterval(() => {
       setResolveMsg((prev) => (prev + 1) % RESOLVE_MESSAGES.length);
     }, 800);
+    timersRef.current.push(msgInterval);
 
     /* Simulate resolution delay */
-    setTimeout(() => {
+    const doneTid = setTimeout(() => {
       clearInterval(msgInterval);
       setResolved(outcome);
       setResolving(false);
       setConflictsResolved((prev) => prev + 1);
     }, 2400);
+    timersRef.current.push(doneTid);
   }
 
   function handleNewConflict() {
@@ -58,13 +71,14 @@ export function LockfileConflict() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 text-[0.62rem] tracking-[3px] text-terminal/45
-                   hover:text-terminal/70 transition-colors mb-2"
+        aria-expanded={isOpen}
+        className="flex items-center gap-2 text-[0.65rem] tracking-[3px] text-terminal/80
+                   hover:text-terminal transition-colors mb-2 cursor-pointer"
       >
-        <GitMerge className="w-3 h-3" />
+        <GitMerge className="w-3 h-3" aria-hidden="true" />
         {isOpen ? "HIDE" : "VIEW"} LOCKFILE CONFLICT
         {conflictsResolved > 0 && (
-          <span className="text-[0.45rem] text-terminal/25">
+          <span className="text-[0.55rem] text-terminal/75">
             ({conflictsResolved} resolved)
           </span>
         )}
@@ -196,8 +210,8 @@ export function LockfileConflict() {
               </div>
 
               {/* File stats line */}
-              <div className="px-3 py-1.5 border-t border-terminal/10 text-[0.5rem] text-terminal/25">
-                {conflict.filename}: 14,847 lines | 12,093 additions(+) | 2,754 deletions(-) | mass conflicts: ∞
+              <div className="px-3 py-1.5 border-t border-terminal/20 text-[0.58rem] text-terminal/75">
+                {conflict.filename}: 14,847 lines | 12,093 additions(+) | 2,754 deletions(-) | merge conflicts: ∞
               </div>
 
               {/* Resolve options */}

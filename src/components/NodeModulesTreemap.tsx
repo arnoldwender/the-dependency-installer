@@ -1,5 +1,5 @@
 /* node_modules size treemap — styled like Webpack Bundle Analyzer (Premium) */
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { HardDrive, X, AlertTriangle, Trash2 } from "lucide-react";
 import { TREEMAP_ITEMS, DISK_SUMMARY, type TreemapItem } from "../data/treemap";
@@ -22,6 +22,13 @@ export function NodeModulesTreemap() {
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [optimizing, setOptimizing] = useState(false);
   const [optimizeResult, setOptimizeResult] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   /* Sort items by sizeBytes for layout — largest first */
   const sorted = useMemo(
@@ -45,7 +52,8 @@ export function NodeModulesTreemap() {
   function handleOptimize() {
     setOptimizing(true);
     setOptimizeResult(null);
-    setTimeout(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
       setOptimizing(false);
       setOptimizeResult(
         "Optimized! Saved 0 bytes. node_modules actually grew by 2.3GB during analysis. This is normal."
@@ -56,11 +64,13 @@ export function NodeModulesTreemap() {
   return (
     <div className="mb-6">
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 text-[0.62rem] tracking-[3px] text-terminal/45
-                   hover:text-terminal/70 transition-colors mb-2"
+        aria-expanded={isOpen}
+        className="flex items-center gap-2 text-[0.65rem] tracking-[3px] text-terminal/80
+                   hover:text-terminal transition-colors mb-2 cursor-pointer"
       >
-        <HardDrive className="w-3 h-3" />
+        <HardDrive className="w-3 h-3" aria-hidden="true" />
         {isOpen ? "HIDE" : "ANALYZE"} NODE_MODULES SIZE
       </button>
 
@@ -77,14 +87,14 @@ export function NodeModulesTreemap() {
               {/* Header bar — mimics Webpack Bundle Analyzer */}
               <div className="flex items-center justify-between px-3 py-2 border-b border-terminal/10">
                 <div className="flex items-center gap-2">
-                  <span className="text-[0.55rem] text-terminal/50 tracking-wider">
+                  <span className="text-[0.58rem] text-terminal/80 tracking-wider">
                     WEBPACK LIFE ANALYZER — node_modules
                   </span>
-                  <span className="text-[0.45rem] text-terminal/25">
+                  <span className="text-[0.55rem] text-terminal/75">
                     ({totalDisplay})
                   </span>
                 </div>
-                <span className="text-[0.5rem] text-red-500/50 font-bold">
+                <span className="text-[0.55rem] text-red-400 font-bold">
                   Total: {DISK_SUMMARY.total} — Disk space: {DISK_SUMMARY.remaining}
                 </span>
               </div>

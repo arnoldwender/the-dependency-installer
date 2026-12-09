@@ -88,7 +88,7 @@ export const RESOLVE_OPTIONS: ResolveOption[] = [
   {
     label: "Accept mine",
     description: "delete node_modules",
-    outcome: "Accepted yours. rm -rf node_modules... 847GB freed. Reinstalling... 47 minutes remaining. Your mass of dependencies has been preserved. Disk space has not.",
+    outcome: "Accepted yours. rm -rf node_modules... 847GB freed. Reinstalling... 47 minutes remaining. Your tree of dependencies has been preserved. Disk space has not.",
   },
   {
     label: "Accept theirs",

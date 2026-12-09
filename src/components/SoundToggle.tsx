@@ -9,16 +9,19 @@ interface SoundToggleProps {
 export function SoundToggle({ enabled, onToggle }: SoundToggleProps) {
   return (
     <button
+      type="button"
       onClick={onToggle}
-      className="fixed top-4 right-4 z-[60] border border-terminal/15 bg-black/80
-                 p-2 text-terminal/40 hover:text-terminal/70 hover:border-terminal/30
-                 transition-all"
+      aria-label={enabled ? "Mute sounds" : "Enable sounds"}
+      aria-pressed={enabled}
+      className="fixed top-4 right-4 z-[60] border border-terminal/40 bg-black/90
+                 p-2.5 text-terminal/85 hover:text-terminal hover:border-terminal/70
+                 transition-all cursor-pointer"
       title={enabled ? "Mute sounds" : "Enable sounds"}
     >
       {enabled ? (
-        <Volume2 className="w-4 h-4" />
+        <Volume2 className="w-4 h-4" aria-hidden="true" />
       ) : (
-        <VolumeX className="w-4 h-4" />
+        <VolumeX className="w-4 h-4" aria-hidden="true" />
       )}
     </button>
   );

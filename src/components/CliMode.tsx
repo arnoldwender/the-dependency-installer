@@ -1,7 +1,7 @@
 /* CLI Mode — pure terminal view that looks exactly like a real terminal */
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { TerminalSquare, X } from "lucide-react";
+import { X } from "lucide-react";
 import { LIFE_PACKAGES, NPX_COMMANDS, LIFE_PACKAGE_JSON } from "../data/packages";
 import { AUDIT_ADVISORIES, AUDIT_SUMMARY } from "../data/audit";
 import { playTypeSound } from "../utils/sounds";
@@ -50,6 +50,17 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
   const [historyIndex, setHistoryIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout | typeof setInterval>[]>([]);
+
+  const clearCliTimers = useCallback(() => {
+    timersRef.current.forEach((id) => {
+      clearTimeout(id as ReturnType<typeof setTimeout>);
+      clearInterval(id as ReturnType<typeof setInterval>);
+    });
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => clearCliTimers, [clearCliTimers]);
 
   /* Auto-scroll to bottom on new lines */
   useEffect(() => {
@@ -60,9 +71,9 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
 
   /* Focus input when opened */
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }
+    if (!isOpen) return;
+    const tid = setTimeout(() => inputRef.current?.focus(), 100);
+    return () => clearTimeout(tid);
   }, [isOpen]);
 
   /* Add output lines with typing delay */
@@ -71,14 +82,16 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
     let i = 0;
     const interval = setInterval(() => {
       if (i < newLines.length) {
-        setLines((prev) => [...prev, newLines[i]]);
-        if (soundEnabled && newLines[i].text) playTypeSound();
+        const line = newLines[i];
+        setLines((prev) => [...prev, line]);
+        if (soundEnabled && line.text) playTypeSound();
         i++;
       } else {
         clearInterval(interval);
         setIsProcessing(false);
       }
     }, delay);
+    timersRef.current.push(interval);
   }, [soundEnabled]);
 
   /* Process a command */
@@ -100,10 +113,11 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
       setLines([]);
     } else if (trimmed === "exit") {
       addLines([{ type: "output", text: "Goodbye. Your dependencies will miss you." }], 100);
-      setTimeout(onClose, 800);
+      const tid = setTimeout(onClose, 800);
+      timersRef.current.push(tid);
     } else if (trimmed === "whoami") {
       addLines([
-        { type: "output", text: "You are: a collection of mass, anxiety, and mass dependencies" },
+        { type: "output", text: "You are: a collection of regrets, anxiety, and peer dependencies" },
         { type: "output", text: "UID: undefined" },
         { type: "output", text: "GID: existential-crisis" },
         { type: "output", text: "Home: ~/probably-messy" },
@@ -298,21 +312,22 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
           {/* Terminal window chrome */}
           <div className="h-full flex flex-col font-mono">
             {/* Title bar */}
-            <div className="flex items-center justify-between px-4 py-2 bg-[#1a1a1a] border-b border-terminal/10">
+            <div className="flex items-center justify-between px-4 py-2 bg-[#1a1a1a] border-b border-terminal/25">
               <div className="flex items-center gap-2">
-                {/* macOS-style traffic lights */}
-                <button onClick={onClose} className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-400 transition-colors" />
+                <button type="button" onClick={onClose} aria-label="Close CLI mode" className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-400 transition-colors cursor-pointer" />
                 <div className="w-3 h-3 rounded-full bg-amber-500" />
                 <div className="w-3 h-3 rounded-full bg-green-500" />
               </div>
-              <div className="text-[0.55rem] text-terminal/40 tracking-wider">
+              <div className="text-[0.6rem] text-terminal/80 tracking-wider">
                 life@∞.0.0 -- bash -- 80x24
               </div>
               <button
+                type="button"
                 onClick={onClose}
-                className="text-terminal/30 hover:text-terminal/60 transition-colors"
+                aria-label="Close CLI terminal"
+                className="text-terminal/80 hover:text-terminal transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -328,10 +343,10 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
                   key={i}
                   className={`text-[0.7rem] leading-[1.8] whitespace-pre-wrap
                     ${line.type === "input" ? "text-terminal" :
-                      line.type === "error" ? "text-red-500" :
-                      line.type === "warning" ? "text-amber-500" :
-                      line.type === "success" ? "text-terminal/80" :
-                      "text-terminal/50"}`}
+                      line.type === "error" ? "text-red-400" :
+                      line.type === "warning" ? "text-amber-400" :
+                      line.type === "success" ? "text-terminal/90" :
+                      "text-terminal/75"}`}
                 >
                   {line.text}
                 </div>
@@ -340,7 +355,7 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
               {/* Input line */}
               {!isProcessing && (
                 <div className="flex items-center text-[0.7rem] leading-[1.8]">
-                  <span className="text-terminal/60 mr-2">
+                  <span className="text-terminal/85 mr-2">
                     ~/life $
                   </span>
                   <input
@@ -348,11 +363,12 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
+                    aria-label="CLI command input"
                     className="flex-1 bg-transparent text-terminal outline-none caret-terminal"
                     spellCheck={false}
                     autoFocus
                   />
-                  <span className="animate-blink text-terminal">&#x258A;</span>
+                  <span className="animate-blink text-terminal" aria-hidden="true">&#x258A;</span>
                 </div>
               )}
 
@@ -364,27 +380,9 @@ export function CliMode({ isOpen, onClose, soundEnabled = true }: CliModeProps) 
           </div>
 
           {/* Scanline overlay for the full terminal */}
-          <div className="scanlines pointer-events-none" />
+          <div className="scanlines pointer-events-none" aria-hidden="true" />
         </motion.div>
       )}
     </AnimatePresence>
-  );
-}
-
-/* Toggle button for CLI mode — placed in the header area */
-export function CliModeToggle({ onClick }: { onClick: () => void }) {
-  return (
-    <motion.button
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      onClick={onClick}
-      className="flex items-center gap-1.5 border border-terminal/20 px-3 py-1.5
-                 text-[0.55rem] tracking-[2px] text-terminal/40
-                 hover:border-terminal/40 hover:text-terminal/70 hover:bg-terminal/[0.05]
-                 transition-all"
-    >
-      <TerminalSquare className="w-3 h-3" />
-      CLI MODE
-    </motion.button>
   );
 }

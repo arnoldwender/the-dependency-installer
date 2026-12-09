@@ -27,26 +27,28 @@ export function AchievementToast({ achievement, onDismiss }: AchievementToastPro
           transition={{ type: "spring", stiffness: 300, damping: 25 }}
           className="fixed top-6 left-1/2 -translate-x-1/2 z-[100]"
         >
-          <div
-            className="border border-terminal/40 bg-black/95 px-5 py-3
-                       flex items-center gap-3 shadow-[0_0_20px_rgba(0,255,65,0.15)]"
+          <button
+            type="button"
             onClick={onDismiss}
+            aria-label={`Dismiss achievement ${achievement.title}`}
+            className="border border-terminal/60 bg-black/95 px-5 py-3 text-left cursor-pointer
+                       flex items-center gap-3 shadow-[0_0_20px_rgba(0,255,65,0.15)]"
           >
-            <div className="w-8 h-8 border border-terminal/30 flex items-center justify-center text-terminal">
-              <Award className="w-4 h-4" />
+            <div className="w-8 h-8 border border-terminal/50 flex items-center justify-center text-terminal">
+              <Award className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <div className="text-[0.5rem] text-terminal/40 tracking-[3px] mb-0.5">
+              <div className="text-[0.58rem] text-terminal/75 tracking-[3px] mb-0.5">
                 ACHIEVEMENT UNLOCKED
               </div>
               <div className="text-[0.75rem] text-terminal font-bold">
                 {achievement.title}
               </div>
-              <div className="text-[0.55rem] text-terminal/50">
+              <div className="text-[0.6rem] text-terminal/80">
                 {achievement.description}
               </div>
             </div>
-          </div>
+          </button>
         </motion.div>
       )}
     </AnimatePresence>

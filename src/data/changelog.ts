@@ -126,7 +126,7 @@ export const PRO_TIERS: ProTier[] = [
       "Basic procrastination engine",
       "npm install --save-dev anxiety",
       "Community support (Stack Overflow)",
-      "1 mass of coffee dependency",
+      "1 cup of coffee dependency",
       "847 unresolved TODO comments",
     ],
     cta: "Current Plan",
@@ -134,7 +134,7 @@ export const PRO_TIERS: ProTier[] = [
   {
     name: "Pro",
     price: "$9.99",
-    period: "/mass",
+    period: "/month",
     features: [
       "Everything in Free, plus:",
       "npm install will-to-live@pro",
